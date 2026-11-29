@@ -1,1 +1,17 @@
-=== LISTA DE GRADUANDOS / CERTIFICADOS PENDIENTES ===
+=========================================
+REPORTE DE CERTIFICADOS PENDIENTES
+=========================================
+Total de graduandos en cola: 2
+
+1. [14758048] karelys morales
+   - Programa: Curso
+   - Promedio Final: 13.0
+   - Estatus: APROBADO
+
+2. [V1051077] Zoe Ramirez
+   - Programa: Curso
+   - Promedio Final: 15.3
+   - Estatus: APROBADO
+
+=========================================
+* Fin del reporte - Generado por SGA-DO *

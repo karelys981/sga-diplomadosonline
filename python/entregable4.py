@@ -19,16 +19,21 @@ class ProgramaAcademico:
     def evaluar_aprobacion(self, notas):
         raise NotImplementedError("Las subclases deben implementar evaluar_aprobacion")
 
+    @staticmethod
+    def _tiene_notas_completas(notas, cantidad=3):
+        if not notas or len(notas) < cantidad:
+            return False
+        return all(n > 0 for n in notas[:cantidad])
+
 
 class Curso(ProgramaAcademico):
     def __init__(self):
         super().__init__("Curso")
 
     def evaluar_aprobacion(self, notas):
-        validas = [n for n in notas if n > 0]
-        if not validas:
+        if not self._tiene_notas_completas(notas, 3):
             return False
-        promedio = sum(validas) / len(validas)
+        promedio = sum(notas[:3]) / 3
         return promedio >= 10
 
 
@@ -37,10 +42,9 @@ class Diplomado(ProgramaAcademico):
         super().__init__("Diplomado")
 
     def evaluar_aprobacion(self, notas):
-        validas = [n for n in notas if n > 0]
-        if not validas:
+        if not self._tiene_notas_completas(notas, 3):
             return False
-        promedio = sum(validas) / len(validas)
+        promedio = sum(notas[:3]) / 3
         return promedio >= 14
 
 
@@ -49,10 +53,9 @@ class Bootcamp(ProgramaAcademico):
         super().__init__("Bootcamp")
 
     def evaluar_aprobacion(self, notas):
-        validas = [n for n in notas if n > 0]
-        if not validas:
+        if not self._tiene_notas_completas(notas, 3):
             return False
-        return all(n >= 14 for n in validas)
+        return all(n >= 14 for n in notas[:3])
 
 
 def crear_programa(tipo_programa):

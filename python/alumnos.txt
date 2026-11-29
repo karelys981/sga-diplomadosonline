@@ -1,1 +1,5 @@
-14758048, karelys morales, karelys@gmail.com, Curso, 10, 0, 0
+14758048, karelys morales, karelys@gmail.com, Curso, 10, 15, 14
+V1051077, Zoe Ramirez, zoe@gmial.com, Curso, 14, 16, 16
+8033072, Rosario rodriguz, rosario@gmail.com, Diplomado, 15, 10, 12
+15855689, MARIA PEREZ, MARIA@GMAIL.COM, Curso, 0, 0, 0
+23000290, lorenzo mendoza, lorenzo@gmail.com, Bootcamp, 20, 20, 0
