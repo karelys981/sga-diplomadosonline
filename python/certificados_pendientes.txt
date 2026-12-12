@@ -3,15 +3,15 @@ REPORTE DE CERTIFICADOS PENDIENTES
 =========================================
 Total de graduandos en cola: 2
 
-1. [14758048] karelys morales
+1. [V-111] Ana Silva
    - Programa: Curso
-   - Promedio Final: 13.0
+   - Promedio Final: 10.0
    - Estatus: APROBADO
 
-2. [V1051077] Zoe Ramirez
-   - Programa: Curso
-   - Promedio Final: 15.3
-   - Estatus: APROBADO
+2. [V-444] LUIS ROJAS
+   - Programa: Bootcamp
+   - Promedio Final: 14.3
+   - Estatus: APROBADO (Cumple regla de ninguna nota < 14)
 
 =========================================
 * Fin del reporte - Generado por SGA-DO *

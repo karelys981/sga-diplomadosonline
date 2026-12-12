@@ -1,3 +1,4 @@
+from collections import deque
 import os
 
 
@@ -62,10 +63,16 @@ def crear_programa(tipo_programa):
     prog = tipo_programa.strip().lower()
     if "diplomado" in prog:
         return Diplomado()
-    elif "bootcamp" in prog:
+    if "bootcamp" in prog:
         return Bootcamp()
-    else:
-        return Curso()
+    return Curso()
+
+
+def normalizar_programa(tipo_programa):
+    prog = tipo_programa.strip().lower()
+    if prog in ("curso", "diplomado", "bootcamp"):
+        return prog.capitalize()
+    return None
 
 
 class Persona:
@@ -78,7 +85,8 @@ class Persona:
 class Alumno(Persona):
     def __init__(self, cedula, nombre, correo, tipo_programa, notas=None):
         super().__init__(cedula, nombre, correo)
-        self.tipo_programa = tipo_programa.strip().capitalize()
+        programa_limpio = normalizar_programa(tipo_programa)
+        self.tipo_programa = programa_limpio if programa_limpio else tipo_programa.strip().capitalize()
         self.programa_obj = crear_programa(self.tipo_programa)
         if notas is not None and len(notas) == 3:
             self.notas = [int(n) for n in notas]
@@ -86,16 +94,25 @@ class Alumno(Persona):
             self.notas = [0, 0, 0]
 
     def obtener_promedio(self):
-        validas = [n for n in self.notas if n > 0]
-        if not validas:
+        if not self.notas:
             return 0.0
-        return sum(validas) / len(validas)
+        return sum(self.notas[:3]) / 3
 
     def evaluar_aprobacion(self):
         return self.programa_obj.evaluar_aprobacion(self.notas)
 
     def obtener_estatus(self):
-        return "APROBADO" if self.evaluar_aprobacion() else "REPROBADO"
+        if self.evaluar_aprobacion():
+            if isinstance(self.programa_obj, Bootcamp):
+                return "APROBADO (Cumple regla de ninguna nota < 14)"
+            return "APROBADO"
+        if (
+            isinstance(self.programa_obj, Bootcamp)
+            and all(n > 0 for n in self.notas[:3])
+            and any(n < 14 for n in self.notas[:3])
+        ):
+            return "REPROBADO (Regla: Ninguna nota < 14)"
+        return "REPROBADO"
 
     def to_linea_txt(self):
         return (
@@ -115,7 +132,7 @@ class Profesor(Persona):
 
 
 # --- 2. ESTRUCTURAS DE DATOS ---
-pila_historial_notas = []  # LIFO: guarda tuplas (cedula, indice_nota)
+pila_historial_notas = deque()  # LIFO: guarda tuplas (cedula, indice_nota)
 
 
 # --- 3. FUNCIONES DE PERSISTENCIA (Archivos .txt) ---
@@ -178,11 +195,21 @@ def guardar_profesor_en_txt(profesor, ruta=RUTA_PROFESORES):
         archivo.write(profesor.to_linea_txt())
 
 
+def existe_cedula_alumno(cedula, ruta=RUTA_ALUMNOS):
+    cedula_obj = cedula.strip().upper()
+    return any(al.cedula == cedula_obj for al in cargar_alumnos_desde_txt(ruta))
+
+
+def existe_cedula_profesor(cedula, ruta=RUTA_PROFESORES):
+    cedula_obj = cedula.strip().upper()
+    return any(pr.cedula == cedula_obj for pr in cargar_profesores_desde_txt(ruta))
+
+
 # --- 4. MENÚ PRINCIPAL Y LÓGICA ---
 def mostrar_menu():
-    print("\n=================================")
+    print("\n==================================================")
     print("SGA-DO: SISTEMA DIPLOMADOSONLINE")
-    print("=================================")
+    print("==================================================")
     print("1. Registrar Alumno")
     print("2. Registrar Profesor")
     print("3. Registrar Notas a un Alumno")
@@ -190,9 +217,13 @@ def mostrar_menu():
     print("5. Generar Cola de Certificados")
     print("6. Mostrar Reporte General")
     print("7. Salir")
+    print("==================================================")
 
 
 def main():
+    alumnos_memoria = cargar_alumnos_desde_txt()
+    profesores_memoria = cargar_profesores_desde_txt()
+
     while True:
         mostrar_menu()
 
@@ -204,15 +235,28 @@ def main():
                 cedula = input("Ingrese Cédula (Ej. V-101): ").strip().upper()
                 nombre = input("Ingrese Nombre Completo: ").strip()
                 correo = input("Ingrese Correo Electrónico: ").strip()
-                tipo_programa = input("Ingrese el Tipo de Programa (Curso, Diplomado, Bootcamp): ").strip().capitalize()
+                tipo_raw = input("Ingrese el Tipo de Programa (Curso, Diplomado, Bootcamp): ").strip()
+                tipo_programa = normalizar_programa(tipo_raw)
 
                 if not cedula or not nombre:
                     print("\n[Error] La cédula y el nombre son obligatorios.")
                     continue
 
+                if not tipo_programa:
+                    print("\n[Error] Tipo de programa inválido. Use Curso, Diplomado o Bootcamp.")
+                    continue
+
+                if existe_cedula_alumno(cedula):
+                    print(f"\n[Error] Ya existe un alumno registrado con la cédula {cedula}.")
+                    continue
+
                 nuevo_alumno = Alumno(cedula, nombre, correo, tipo_programa)
+                alumnos_memoria.append(nuevo_alumno)
                 guardar_alumno_en_txt(nuevo_alumno)
-                print(f"\n¡Éxito! Alumno {nuevo_alumno.nombre} ({nuevo_alumno.cedula}) registrado y guardado en alumnos.txt.")
+                print(
+                    f"\n¡Éxito! Alumno {nuevo_alumno.nombre} ({nuevo_alumno.cedula}) "
+                    "registrado y guardado en alumnos.txt."
+                )
 
             elif opcion == 2:
                 print("\n--- REGISTRO DE NUEVO PROFESOR ---")
@@ -226,14 +270,23 @@ def main():
                     print("\n[Error] Cédula, nombre, especialidad y materia son obligatorios.")
                     continue
 
+                if existe_cedula_profesor(cedula):
+                    print(f"\n[Error] Ya existe un profesor registrado con la cédula {cedula}.")
+                    continue
+
                 nuevo_profesor = Profesor(cedula, nombre, correo, especialidad, materia)
+                profesores_memoria.append(nuevo_profesor)
                 guardar_profesor_en_txt(nuevo_profesor)
-                print(f"\n¡Éxito! Profesor {nuevo_profesor.nombre} ({nuevo_profesor.cedula}) registrado y guardado en profesores.txt.")
+                print(
+                    f"\n¡Éxito! Profesor {nuevo_profesor.nombre} ({nuevo_profesor.cedula}) "
+                    "registrado y guardado en profesores.txt."
+                )
 
             elif opcion == 3:
                 print("\n--- REGISTRAR NOTA A UN ALUMNO ---")
                 cedula_buscar = input("Ingrese la Cédula del alumno a buscar: ").strip().upper()
                 alumnos = cargar_alumnos_desde_txt()
+                alumnos_memoria = alumnos
 
                 if not alumnos:
                     print("\n[Aviso] No hay alumnos registrados en alumnos.txt todavía.")
@@ -243,9 +296,12 @@ def main():
                 for alumno in alumnos:
                     if alumno.cedula == cedula_buscar:
                         encontrado = True
-                        print(f"Alumno encontrado: {alumno.nombre} | Programa: {alumno.tipo_programa} | Notas actuales: {alumno.notas}")
+                        print(
+                            f"Alumno encontrado: {alumno.nombre} | Programa: {alumno.tipo_programa} "
+                            f"| Notas actuales: {alumno.notas}"
+                        )
 
-                        if all(n != 0 for n in alumno.notas):
+                        if all(n > 0 for n in alumno.notas):
                             print("[Aviso] Este alumno ya tiene sus 3 notas registradas.")
                             break
 
@@ -265,7 +321,10 @@ def main():
                             if idx_modificado is not None:
                                 pila_historial_notas.append((alumno.cedula, idx_modificado))
                                 guardar_todos_alumnos_en_txt(alumnos)
-                                print(f"¡Nota {nueva_nota} registrada con éxito en posición {idx_modificado + 1}!")
+                                print(
+                                    f"¡Nota {nueva_nota} registrada con éxito en posición "
+                                    f"{idx_modificado + 1}!"
+                                )
                         except ValueError:
                             print("\n[Error]: Ingrese un valor numérico válido.")
                         break
@@ -289,19 +348,27 @@ def main():
                             break
 
                     if actualizado:
+                        alumnos_memoria = alumnos
                         guardar_todos_alumnos_en_txt(alumnos)
-                        print(f"\n¡Se ha deshecho la última nota registrada para la cédula {cedula_afectada}!")
+                        print(
+                            f"\n¡Se ha deshecho la última nota registrada para la cédula "
+                            f"{cedula_afectada}!"
+                        )
                     else:
-                        print(f"\n[Aviso] No se encontró el registro de la cédula {cedula_afectada} en alumnos.txt.")
+                        print(
+                            f"\n[Aviso] No se encontró el registro de la cédula "
+                            f"{cedula_afectada} en alumnos.txt."
+                        )
 
             elif opcion == 5:
                 print("\n--- GENERAR COLA DE CERTIFICADOS (COLAS) ---")
                 alumnos = cargar_alumnos_desde_txt()
+                alumnos_memoria = alumnos
                 if not alumnos:
                     print("\n[Aviso] No hay alumnos registrados en alumnos.txt.")
                     continue
 
-                cola_certificados = []
+                cola_certificados = deque()
                 for alumno in alumnos:
                     if alumno.evaluar_aprobacion():
                         cola_certificados.append(alumno)
@@ -315,18 +382,21 @@ def main():
 
                     contador = 1
                     while cola_certificados:
-                        graduando = cola_certificados.pop(0)
+                        graduando = cola_certificados.popleft()
                         promedio = graduando.obtener_promedio()
                         cert_file.write(f"{contador}. [{graduando.cedula}] {graduando.nombre}\n")
                         cert_file.write(f"   - Programa: {graduando.tipo_programa}\n")
                         cert_file.write(f"   - Promedio Final: {promedio:.1f}\n")
-                        cert_file.write(f"   - Estatus: APROBADO\n\n")
+                        cert_file.write(f"   - Estatus: {graduando.obtener_estatus()}\n\n")
                         contador += 1
 
                     cert_file.write("=========================================\n")
                     cert_file.write("* Fin del reporte - Generado por SGA-DO *\n")
 
-                print(f"\n¡Cola procesada con éxito! Se generó 'certificados_pendientes.txt' con {total_graduandos} graduando(s).")
+                print(
+                    f"\n¡Cola procesada con éxito! Se generó 'certificados_pendientes.txt' "
+                    f"con {total_graduandos} graduando(s)."
+                )
 
             elif opcion == 6:
                 print("\n=================================")
@@ -334,6 +404,7 @@ def main():
                 print("=================================")
 
                 alumnos = cargar_alumnos_desde_txt()
+                alumnos_memoria = alumnos
                 print(f"\n--- LISTADO DE ALUMNOS ({len(alumnos)}) ---")
                 if not alumnos:
                     print("No hay registros de alumnos todavía.")
@@ -348,6 +419,7 @@ def main():
                         )
 
                 profesores = cargar_profesores_desde_txt()
+                profesores_memoria = profesores
                 print(f"\n--- LISTADO DE PROFESORES ({len(profesores)}) ---")
                 if not profesores:
                     print("No hay registros de profesores todavía.")
@@ -362,7 +434,10 @@ def main():
                 input("\nPresione Enter para volver al menú...")
 
             elif opcion == 7:
+                guardar_todos_alumnos_en_txt(alumnos_memoria)
                 pila_historial_notas.clear()
+                alumnos_memoria.clear()
+                profesores_memoria.clear()
                 print("\nSistema cerrado de forma segura. ¡Hasta luego!")
                 break
 
