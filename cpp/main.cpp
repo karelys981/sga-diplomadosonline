@@ -1,3 +1,4 @@
+#include <windows.h>
 #include <iostream>
 #include <fstream>
 #include <sstream>
@@ -7,6 +8,7 @@
 #include <string>
 #include <iomanip>
 #include <algorithm>
+#include <cctype>
 
 using namespace std;
 
@@ -16,6 +18,46 @@ struct AccionNota {
     double notaAnterior;
 };
 
+static string trimTexto(const string& s) {
+    size_t inicio = s.find_first_not_of(" \t\r\n");
+    if (inicio == string::npos) return "";
+    size_t fin = s.find_last_not_of(" \t\r\n");
+    return s.substr(inicio, fin - inicio + 1);
+}
+
+static string aMayusculas(const string& s) {
+    string res = trimTexto(s);
+    for (char& c : res) {
+        c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+    }
+    return res;
+}
+
+static string aMinusculas(const string& s) {
+    string res = trimTexto(s);
+    for (char& c : res) {
+        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    }
+    return res;
+}
+
+static bool normalizarProgramaValido(const string& entrada, string& programaNormalizado) {
+    string prog = aMinusculas(entrada);
+    if (prog == "curso") {
+        programaNormalizado = "Curso";
+        return true;
+    }
+    if (prog == "diplomado") {
+        programaNormalizado = "Diplomado";
+        return true;
+    }
+    if (prog == "bootcamp") {
+        programaNormalizado = "Bootcamp";
+        return true;
+    }
+    return false;
+}
+
 class Persona {
 protected:
     string cedula;
@@ -24,7 +66,7 @@ protected:
 
 public:
     Persona(string cedula, string nombre, string correo)
-        : cedula(cedula), nombre(nombre), correo(correo) {}
+        : cedula(aMayusculas(cedula)), nombre(trimTexto(nombre)), correo(trimTexto(correo)) {}
 
     virtual ~Persona() = default;
 
@@ -81,7 +123,7 @@ private:
 
 public:
     Alumno(string cedula, string nombre, string correo, string programa, const double n[3])
-        : Persona(cedula, nombre, correo), programa(programa) {
+        : Persona(cedula, nombre, correo), programa(trimTexto(programa)) {
         for (int i = 0; i < 3; i++) {
             notas[i] = n[i];
         }
@@ -121,7 +163,9 @@ private:
 
 public:
     Profesor(string cedula, string nombre, string correo, string especialidad, string materia)
-        : Persona(cedula, nombre, correo), especialidad(especialidad), materia(materia) {}
+        : Persona(cedula, nombre, correo),
+          especialidad(trimTexto(especialidad)),
+          materia(trimTexto(materia)) {}
 
     string getEspecialidad() const { return especialidad; }
     string getMateria() const { return materia; }
@@ -132,13 +176,6 @@ private:
     const string ARCHIVO_ALUMNOS = "alumnos.txt";
     const string ARCHIVO_PROFESORES = "profesores.txt";
     const string ARCHIVO_CERTIFICADOS = "certificados_pendientes.txt";
-
-    static string trim(const string& s) {
-        size_t inicio = s.find_first_not_of(" \t\r\n");
-        if (inicio == string::npos) return "";
-        size_t fin = s.find_last_not_of(" \t\r\n");
-        return s.substr(inicio, fin - inicio + 1);
-    }
 
 public:
     void guardarListaAlumnos(const vector<Alumno*>& alumnos) const {
@@ -176,12 +213,12 @@ public:
 
         string linea;
         while (getline(in, linea)) {
-            if (trim(linea).empty()) continue;
+            if (trimTexto(linea).empty()) continue;
             stringstream ss(linea);
             vector<string> partes;
             string item;
             while (getline(ss, item, ',')) {
-                partes.push_back(trim(item));
+                partes.push_back(trimTexto(item));
             }
             if (partes.size() >= 7) {
                 double n[3] = {0.0, 0.0, 0.0};
@@ -205,12 +242,12 @@ public:
 
         string linea;
         while (getline(in, linea)) {
-            if (trim(linea).empty()) continue;
+            if (trimTexto(linea).empty()) continue;
             stringstream ss(linea);
             vector<string> partes;
             string item;
             while (getline(ss, item, ',')) {
-                partes.push_back(trim(item));
+                partes.push_back(trimTexto(item));
             }
             if (partes.size() >= 5) {
                 lista.push_back(new Profesor(partes[0], partes[1], partes[2], partes[3], partes[4]));
@@ -242,20 +279,39 @@ static string formatPromedio(double valor) {
 }
 
 static ProgramaAcademico* crearPrograma(const string& nombreProg) {
-    if (nombreProg == "Diplomado") {
+    string prog = aMinusculas(nombreProg);
+    if (prog == "diplomado") {
         return new Diplomado();
     }
-    if (nombreProg == "Bootcamp") {
+    if (prog == "bootcamp") {
         return new Bootcamp();
     }
     return new Curso();
 }
 
+static bool existeCedulaAlumno(const vector<Alumno*>& alumnos, const string& cedula) {
+    string objetivo = aMayusculas(cedula);
+    for (const Alumno* a : alumnos) {
+        if (a && aMayusculas(a->getCedula()) == objetivo) {
+            return true;
+        }
+    }
+    return false;
+}
+
+static bool existeCedulaProfesor(const vector<Profesor*>& profesores, const string& cedula) {
+    string objetivo = aMayusculas(cedula);
+    for (const Profesor* p : profesores) {
+        if (p && aMayusculas(p->getCedula()) == objetivo) {
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool parseDoubleSeguro(const string& entrada, double& resultado) {
-    string limpia = entrada;
-    limpia.erase(0, limpia.find_first_not_of(" \t\r\n"));
+    string limpia = trimTexto(entrada);
     if (limpia.empty()) return false;
-    limpia.erase(limpia.find_last_not_of(" \t\r\n") + 1);
     replace(limpia.begin(), limpia.end(), ',', '.');
 
     try {
@@ -269,7 +325,7 @@ static bool parseDoubleSeguro(const string& entrada, double& resultado) {
     }
 }
 
-static double leerDoubleSeguro(const string& mensaje) {
+static double leerNotaValida(const string& mensaje) {
     string linea;
     while (true) {
         cout << mensaje;
@@ -278,10 +334,15 @@ static double leerDoubleSeguro(const string& mensaje) {
             continue;
         }
         double valor;
-        if (parseDoubleSeguro(linea, valor)) {
-            return valor;
+        if (!parseDoubleSeguro(linea, valor)) {
+            cout << "[Error] Ingrese un valor numérico válido.\n";
+            continue;
         }
-        cout << "Error: Ingrese un valor numérico válido\n";
+        if (valor < 0.0 || valor > 20.0) {
+            cout << "[Error] La nota debe estar entre 0 y 20 (no se permiten notas negativas).\n";
+            continue;
+        }
+        return valor;
     }
 }
 
@@ -298,6 +359,9 @@ static void liberarMemoria(vector<Alumno*>& alumnos, vector<Profesor*>& profesor
 }
 
 int main() {
+
+    SetConsoleOutputCP(CP_UTF8);
+    SetConsoleCP(CP_UTF8);
     Persistencia persistencia;
     vector<Alumno*> alumnos = persistencia.cargarAlumnos();
     vector<Profesor*> profesores = persistencia.cargarProfesores();
@@ -342,26 +406,42 @@ int main() {
             continue;
         }
 
-        string opLimpia = opcionStr;
-        opLimpia.erase(0, opLimpia.find_first_not_of(" \t\r\n"));
-        if (!opLimpia.empty()) {
-            opLimpia.erase(opLimpia.find_last_not_of(" \t\r\n") + 1);
-        }
+        string opLimpia = trimTexto(opcionStr);
 
         if (opLimpia == "1") {
-            string cedula, nombre, correo, programa;
+            string cedula, nombre, correo, programaRaw, programaValido;
             cout << "Ingrese la Cédula: ";
             getline(cin, cedula);
+            cedula = aMayusculas(cedula);
+
             cout << "Ingrese el Nombre: ";
             getline(cin, nombre);
+            nombre = trimTexto(nombre);
+
             cout << "Ingrese el Correo: ";
             getline(cin, correo);
+            correo = trimTexto(correo);
+
             cout << "Ingrese el Programa (Curso / Diplomado / Bootcamp): ";
-            getline(cin, programa);
-            if (programa.empty()) programa = "Curso";
+            getline(cin, programaRaw);
+
+            if (cedula.empty() || nombre.empty()) {
+                cout << "[Error] La cédula y el nombre son obligatorios.\n";
+                continue;
+            }
+
+            if (existeCedulaAlumno(alumnos, cedula)) {
+                cout << "[Error] Ya existe un alumno registrado con la cédula " << cedula << ".\n";
+                continue;
+            }
+
+            if (!normalizarProgramaValido(programaRaw, programaValido)) {
+                cout << "[Error] Programa académico inválido. Solo se permite: Curso, Diplomado o Bootcamp.\n";
+                continue;
+            }
 
             double ceros[3] = {0.0, 0.0, 0.0};
-            Alumno* nuevoAlumno = new Alumno(cedula, nombre, correo, programa, ceros);
+            Alumno* nuevoAlumno = new Alumno(cedula, nombre, correo, programaValido, ceros);
             alumnos.push_back(nuevoAlumno);
             persistencia.guardarListaAlumnos(alumnos);
             cout << "Alumno registrado con éxito.\n";
@@ -369,14 +449,33 @@ int main() {
             string cedula, nombre, correo, especialidad, materia;
             cout << "Ingrese la Cédula: ";
             getline(cin, cedula);
+            cedula = aMayusculas(cedula);
+
             cout << "Ingrese el Nombre: ";
             getline(cin, nombre);
+            nombre = trimTexto(nombre);
+
             cout << "Ingrese el Correo: ";
             getline(cin, correo);
+            correo = trimTexto(correo);
+
             cout << "Ingrese la Especialidad: ";
             getline(cin, especialidad);
+            especialidad = trimTexto(especialidad);
+
             cout << "Ingrese la Materia: ";
             getline(cin, materia);
+            materia = trimTexto(materia);
+
+            if (cedula.empty() || nombre.empty() || especialidad.empty() || materia.empty()) {
+                cout << "[Error] Cédula, nombre, especialidad y materia son obligatorios.\n";
+                continue;
+            }
+
+            if (existeCedulaProfesor(profesores, cedula)) {
+                cout << "[Error] Ya existe un profesor registrado con la cédula " << cedula << ".\n";
+                continue;
+            }
 
             Profesor* nuevoProfesor = new Profesor(cedula, nombre, correo, especialidad, materia);
             profesores.push_back(nuevoProfesor);
@@ -386,11 +485,12 @@ int main() {
             string cedulaBuscada;
             cout << "Ingrese la Cédula del alumno: ";
             getline(cin, cedulaBuscada);
+            cedulaBuscada = aMayusculas(cedulaBuscada);
 
             bool encontrado = false;
             for (Alumno* a : alumnos) {
-                if (a && a->getCedula() == cedulaBuscada) {
-                    double calificacion = leerDoubleSeguro("Ingrese la calificación: ");
+                if (a && aMayusculas(a->getCedula()) == cedulaBuscada) {
+                    double calificacion = leerNotaValida("Ingrese la calificación (0-20): ");
                     double anterior = 0.0;
                     int idx = a->registrarNota(calificacion, anterior);
                     historialNotas.push({a->getCedula(), idx, anterior});
@@ -410,7 +510,7 @@ int main() {
                 AccionNota ultima = historialNotas.top();
                 historialNotas.pop();
                 for (Alumno* a : alumnos) {
-                    if (a && a->getCedula() == ultima.cedula) {
+                    if (a && aMayusculas(a->getCedula()) == aMayusculas(ultima.cedula)) {
                         a->restaurarNota(ultima.indiceNota, ultima.notaAnterior);
                         persistencia.guardarListaAlumnos(alumnos);
                         cout << "Se deshizo el último registro de nota de " << a->getNombre() << ".\n";
@@ -440,7 +540,7 @@ int main() {
                 lineas.push_back(to_string(contador) + ". [" + grad->getCedula() + "] " + grad->getNombre());
                 lineas.push_back("   - Programa: " + grad->getPrograma());
                 lineas.push_back("   - Promedio Final: " + formatPromedio(grad->calcularPromedio()));
-                if (grad->getPrograma() == "Bootcamp") {
+                if (aMinusculas(grad->getPrograma()) == "bootcamp") {
                     lineas.push_back("   - Estatus: APROBADO (Cumple regla de ninguna nota < 14)");
                 } else {
                     lineas.push_back("   - Estatus: APROBADO");
@@ -488,7 +588,7 @@ int main() {
             cout << "Memoria liberada y saliendo del sistema...\n";
             break;
         } else {
-            cout << "Error: Ingrese un valor numérico válido\n";
+            cout << "[Error] Ingrese un valor numérico válido (1-7).\n";
         }
     }
 
